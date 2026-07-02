@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>UnoArena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0F14;
+    --panel:#121821;
+    --panel-2:#1a2230;
+    --line:rgba(244,241,234,0.08);
+    --text:#F4F1EA;
+    --muted:#8B97A6;
+    --red:#E63946;
+    --blue:#3A86FF;
+    --green:#2DC653;
+    --yellow:#FFD60A;
+    --black:#1a1a1a;
+    --glow: 0 0 40px rgba(255,214,10,0.25);
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse 120% 80% at 50% -10%, rgba(58,134,255,0.10), transparent 60%),
+      radial-gradient(ellipse 100% 60% at 50% 110%, rgba(230,57,70,0.10), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100%;
+    overflow-x:hidden;
+  }
+  .display{ font-family:'Archivo Black', sans-serif; }
+
+  /* ---------- layout scaffolding ---------- */
+  .screen{
+    min-height:100vh;
+    display:none;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    position:relative;
+  }
+  .screen.active{ display:flex; }
+
+  .logo{
+    font-size:clamp(38px,7vw,64px);
+    letter-spacing:-1px;
+    line-height:0.95;
+    text-align:center;
+    margin-bottom:6px;
+  }
+  .logo span.stripe{
+    display:inline-block;
+    padding:0 6px;
+  }
+  .logo .a1{color:var(--red);}
+  .logo .a2{color:var(--yellow);}
+  .logo .a3{color:var(--green);}
+  .logo .a4{color:var(--blue);}
+  .tagline{ color:var(--muted); font-size:14px; margin-bottom:36px; letter-spacing:0.5px; text-transform:uppercase;}
+
+  .card-panel{
+    background:linear-gradient(180deg, var(--panel), var(--panel-2));
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:28px;
+    width:100%;
+    max-width:380px;
+    box-shadow:0 20px 60px rgba(0,0,0,0.45);
+  }
+
+  input[type=text]{
+    width:100%;
+    background:#0d1218;
+    border:1px solid var(--line);
+    color:var(--text);
+    padding:14px 16px;
+    border-radius:12px;
+    font-size:15px;
+    font-family:inherit;
+    margin-bottom:12px;
+    outline:none;
+    transition:border-color .15s;
+  }
+  input[type=text]:focus{ border-color:var(--blue); }
+  input[type=text]::placeholder{ color:var(--muted); }
+
+  .btn{
+    width:100%;
+    border:none;
+    border-radius:12px;
+    padding:14px 16px;
+    font-family:'Inter',sans-serif;
+    font-weight:700;
+    font-size:15px;
+    cursor:pointer;
+    transition:transform .12s ease, filter .12s ease;
+    margin-bottom:10px;
+  }
+  .btn:active{ transform:scale(0.97); }
+  .btn:disabled{ opacity:.4; cursor:not-allowed; }
+  .btn-primary{ background:var(--yellow); color:#1a1a1a; }
+  .btn-primary:hover{ filter:brightness(1.08); }
+  .btn-outline{ background:transparent; border:1px solid var(--line); color:var(--text); }
+  .btn-outline:hover{ background:rgba(255,255,255,0.05); }
+  .btn-danger{ background:transparent; border:1px solid rgba(230,57,70,0.4); color:#ff8992; }
+
+  .divider{
+    display:flex; align-items:center; gap:12px;
+    color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:1px;
+    margin:18px 0;
+  }
+  .divider::before,.divider::after{ content:''; flex:1; height:1px; background:var(--line); }
+
+  /* ---------- lobby ---------- */
+  .room-code{
+    font-family:'Archivo Black', sans-serif;
+    font-size:42px;
+    letter-spacing:6px;
+    text-align:center;
+    padding:18px;
+    background:#0d1218;
+    border-radius:14px;
+    border:1px dashed var(--line);
+    margin-bottom:8px;
+    cursor:pointer;
+  }
+  .room-code-hint{ text-align:center; color:var(--muted); font-size:12px; margin-bottom:22px; }
+  .player-list{ display:flex; flex-direction:column; gap:8px; margin-bottom:22px; }
+  .player-chip{
+    display:flex; align-items:center; gap:10px;
+    background:#0d1218; border:1px solid var(--line);
+    padding:10px 14px; border-radius:12px; font-size:14px; font-weight:600;
+  }
+  .avatar-dot{
+    width:10px; height:10px; border-radius:50%;
+    background:var(--green);
+    flex-shrink:0;
+  }
+  .host-badge{
+    margin-left:auto; font-size:10px; text-transform:uppercase;
+    color:#1a1a1a; background:var(--yellow); padding:3px 8px; border-radius:6px; font-weight:800;
+    letter-spacing:0.5px;
+  }
+
+  /* ---------- game screen ---------- */
+  #screen-game{ justify-content:space-between; padding:16px; }
+  .opponents-row{
+    display:flex; gap:14px; justify-content:center; flex-wrap:wrap;
+    width:100%; padding:10px 0 4px;
+  }
+  .opponent{
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+    padding:10px 14px; border-radius:16px;
+    background:var(--panel); border:1px solid var(--line);
+    min-width:84px;
+    transition:box-shadow .3s, border-color .3s;
+    position:relative;
+  }
+  .opponent.turn{
+    border-color:var(--yellow);
+    box-shadow:var(--glow);
+  }
+  .opponent.turn::before{
+    content:'';
+    position:absolute; inset:-3px;
+    border-radius:19px;
+    background:conic-gradient(from 0deg, var(--yellow), transparent 40%, var(--yellow));
+    z-index:-1;
+    animation:spin 2.5s linear infinite;
+    opacity:0.7;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .opponent-name{ font-size:12px; font-weight:700; text-align:center; max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .opponent-cards{
+    display:flex; gap:2px; height:28px; align-items:center;
+  }
+  .mini-card{ width:14px; height:20px; border-radius:3px; background:linear-gradient(160deg,#2b2b2b,#000); border:1px solid rgba(255,255,255,0.15); margin-left:-8px; }
+  .mini-card:first-child{ margin-left:0; }
+  .opponent-count{ font-size:11px; color:var(--muted); font-weight:600; }
+
+  .table-area{
+    flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:16px; width:100%;
+  }
+  .turn-banner{
+    padding:8px 20px; border-radius:999px; background:var(--panel);
+    border:1px solid var(--line); font-size:13px; font-weight:700;
+    display:flex; align-items:center; gap:8px;
+  }
+  .turn-banner.mine{ background:var(--yellow); color:#1a1a1a; border-color:var(--yellow); }
+  .pulse-dot{ width:8px; height:8px; border-radius:50%; background:var(--green); animation:pulse 1.2s infinite; }
+  @keyframes pulse{ 0%,100%{ opacity:1;} 50%{opacity:.3;} }
+
+  .piles{ display:flex; align-items:center; gap:28px; }
+  .pile-stack{ display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .pile-label{ font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; font-weight:700; }
+
+  .uno-card{
+    width:64px; height:92px; border-radius:10px;
+    position:relative;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Archivo Black', sans-serif;
+    font-size:22px;
+    color:#fff;
+    box-shadow:0 6px 16px rgba(0,0,0,0.4);
+    border:2px solid rgba(255,255,255,0.25);
+    user-select:none;
+    flex-shrink:0;
+  }
+  .uno-card::before{
+    content:'';
+    position:absolute; inset:6px;
+    border-radius:50%;
+    background:rgba(255,255,255,0.14);
+    transform:rotate(-20deg) scaleX(1.6);
+  }
+  .uno-card .val{ position:relative; z-index:1; text-shadow:0 2px 4px rgba(0,0,0,0.4); }
+  .uc-red{ background:linear-gradient(160deg,#ff5560,var(--red)); }
+  .uc-blue{ background:linear-gradient(160deg,#5aa1ff,var(--blue)); }
+  .uc-green{ background:linear-gradient(160deg,#4fdc7c,var(--green)); }
+  .uc-yellow{ background:linear-gradient(160deg,#ffe45c,var(--yellow)); color:#1a1a1a; }
+  .uc-black{ background:linear-gradient(160deg,#3a3a3a,var(--black)); }
+
+  .draw-pile{
+    background:linear-gradient(160deg,#2b2b2b,#000);
+    cursor:pointer;
+    transition:transform .12s;
+  }
+  .draw-pile:active{ transform:scale(0.94); }
+  .draw-pile .val{ font-size:26px; }
+  .deck-count{ font-size:11px; color:var(--muted); font-weight:700; }
+
+  .hand-wrap{ width:100%; overflow-x:auto; padding:10px 4px 4px; }
+  .hand{
+    display:flex; gap:-10px; justify-content:center; min-width:min-content; padding:0 8px;
+  }
+  .hand .uno-card{
+    cursor:pointer;
+    margin-left:-22px;
+    transition:transform .15s ease, margin .15s ease, box-shadow .15s ease;
+  }
+  .hand .uno-card:first-child{ margin-left:0; }
+  .hand .uno-card:hover{ transform:translateY(-14px) scale(1.05); z-index:5; box-shadow:0 12px 24px rgba(0,0,0,0.5); }
+  .hand .uno-card.disabled{ filter:grayscale(0.6) brightness(0.55); cursor:not-allowed; }
+  .hand .uno-card.disabled:hover{ transform:none; }
+
+  .bottom-bar{
+    display:flex; justify-content:center; gap:10px; width:100%; padding:6px 0 2px;
+  }
+  .icon-btn{
+    background:var(--panel); border:1px solid var(--line); color:var(--text);
+    padding:8px 14px; border-radius:10px; font-size:12px; font-weight:700; cursor:pointer;
+  }
+
+  /* ---------- modal ---------- */
+  .overlay{
+    position:fixed; inset:0; background:rgba(4,6,9,0.75);
+    display:none; align-items:center; justify-content:center; z-index:50;
+    backdrop-filter:blur(4px);
+  }
+  .overlay.active{ display:flex; }
+  .modal{
+    background:var(--panel); border:1px solid var(--line); border-radius:20px;
+    padding:26px; width:100%; max-width:320px; text-align:center;
+  }
+  .color-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:18px; }
+  .color-swatch{
+    height:64px; border-radius:14px; cursor:pointer; border:2px solid rgba(255,255,255,0.15);
+    transition:transform .12s;
+  }
+  .color-swatch:active{ transform:scale(0.92); }
+
+  /* ---------- toast ---------- */
+  #toast{
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:#1a1a1a; border:1px solid rgba(230,57,70,0.5); color:#fff;
+    padding:12px 20px; border-radius:12px; font-size:13px; font-weight:600;
+    opacity:0; pointer-events:none; transition:all .25s ease; z-index:100; max-width:90vw; text-align:center;
+  }
+  #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  .winner-banner{ font-size:32px; margin:10px 0 4px; }
+  .muted-small{ color:var(--muted); font-size:13px; margin-bottom:20px; }
+
+  @media (max-width:420px){
+    .uno-card{ width:54px; height:78px; font-size:18px; }
+    .hand .uno-card{ margin-left:-20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div class="screen active" id="screen-home">
+  <div class="logo display">
+    <span class="stripe a1">U</span><span class="stripe a2">N</span><span class="stripe a3">O</span> <span class="stripe a4">ARENA</span>
+  </div>
+  <div class="tagline">arkadaşlarınla gerçek zamanlı uno</div>
+  <div class="card-panel">
+    <input type="text" id="input-name" placeholder="Adını yaz" maxlength="16">
+    <button class="btn btn-primary" id="btn-create">Oda Kur</button>
+    <div class="divider">veya</div>
+    <input type="text" id="input-code" placeholder="Oda kodunu gir" maxlength="6" style="text-transform:uppercase;">
+    <button class="btn btn-outline" id="btn-join">Odaya Katıl</button>
+  </div>
+</div>
+
+<!-- LOBBY -->
+<div class="screen" id="screen-lobby">
+  <div class="tagline" style="margin-bottom:14px;">bekleme odası</div>
+  <div class="card-panel">
+    <div class="room-code" id="lobby-code">------</div>
+    <div class="room-code-hint">koda tıkla, kopyala &amp; arkadaşına gönder</div>
+    <div class="player-list" id="lobby-players"></div>
+    <button class="btn btn-primary" id="btn-start">Oyunu Başlat</button>
+    <div class="muted-small" id="lobby-wait-msg" style="display:none; text-align:center; margin-top:4px;">Kurucunun başlatması bekleniyor…</div>
+    <button class="btn btn-danger" id="btn-leave-lobby">Odadan Ayrıl</button>
+  </div>
+</div>
+
+<!-- GAME -->
+<div class="screen" id="screen-game">
+  <div class="opponents-row" id="opponents-row"></div>
+
+  <div class="table-area">
+    <div class="turn-banner" id="turn-banner"><span class="pulse-dot"></span><span id="turn-text">Bekleniyor…</span></div>
+    <div class="piles">
+      <div class="pile-stack">
+        <div class="pile-label">Deste</div>
+        <div class="uno-card draw-pile" id="draw-pile"><span class="val">🂠</span></div>
+        <div class="deck-count" id="deck-count">0 kart</div>
+      </div>
+      <div class="pile-stack">
+        <div class="pile-label">Üstteki Kart</div>
+        <div id="discard-slot"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <button class="icon-btn" id="btn-leave-game">Odadan Ayrıl</button>
+  </div>
+  <div class="hand-wrap">
+    <div class="hand" id="hand"></div>
+  </div>
+</div>
+
+<!-- COLOR PICKER -->
+<div class="overlay" id="overlay-color">
+  <div class="modal">
+    <div class="display" style="font-size:18px;">RENK SEÇ</div>
+    <div class="muted-small" style="margin:6px 0 0;">Oynadığın kart için bir renk belirle</div>
+    <div class="color-grid">
+      <div class="color-swatch" style="background:var(--red)" data-color="red"></div>
+      <div class="color-swatch" style="background:var(--blue)" data-color="blue"></div>
+      <div class="color-swatch" style="background:var(--green)" data-color="green"></div>
+      <div class="color-swatch" style="background:var(--yellow)" data-color="yellow"></div>
+    </div>
+  </div>
+</div>
+
+<!-- GAME OVER -->
+<div class="overlay" id="overlay-gameover">
+  <div class="modal">
+    <div class="winner-banner display" id="winner-text">🎉</div>
+    <div class="muted-small" id="gameover-sub"></div>
+    <button class="btn btn-primary" id="btn-play-again">Ana Menüye Dön</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+
+let state = {
+  roomCode: null,
+  isHost: false,
+  playerName: '',
+  isMyTurn: false,
+  pendingColorChange: false,
+  lastWildValue: null
+};
+
+// ---------- helpers ----------
+const $ = (id) => document.getElementById(id);
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+let toastTimer;
+function showToast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+const VALUE_LABEL = { 'Skip':'⦸', 'Reverse':'⟲', '+2':'+2', '+4':'+4', 'Wild':'★' };
+function cardLabel(card){
+  return VALUE_LABEL[card.value] || card.value;
+}
+function cardEl(card, opts={}){
+  const el = document.createElement('div');
+  el.className = `uno-card uc-${card.color}` + (opts.disabled ? ' disabled' : '');
+  el.innerHTML = `<span class="val">${cardLabel(card)}</span>`;
+  return el;
+}
+
+// ---------- home screen ----------
+$('btn-create').onclick = () => {
+  const name = $('input-name').value.trim();
+  if (!name) return showToast('Önce adını yaz!');
+  state.playerName = name;
+  socket.emit('createRoom', { name });
+};
+$('btn-join').onclick = () => {
+  const name = $('input-name').value.trim();
+  const code = $('input-code').value.trim().toUpperCase();
+  if (!name) return showToast('Önce adını yaz!');
+  if (!code) return showToast('Oda kodunu gir!');
+  state.playerName = name;
+  socket.emit('joinRoom', { name, roomCode: code });
+};
+
+// ---------- lobby ----------
+function renderLobby(players, hostId){
+  state.isHost = hostId === socket.id;
+  $('lobby-players').innerHTML = '';
+  players.forEach(p => {
+    const chip = document.createElement('div');
+    chip.className = 'player-chip';
+    chip.innerHTML = `<span class="avatar-dot"></span><span>${escapeHtml(p.name)}</span>` +
+      (p.id === hostId ? '<span class="host-badge">Kurucu</span>' : '');
+    $('lobby-players').appendChild(chip);
+  });
+  $('btn-start').style.display = state.isHost ? 'block' : 'none';
+  $('lobby-wait-msg').style.display = state.isHost ? 'none' : 'block';
+  $('btn-start').disabled = players.length < 2;
+}
+function escapeHtml(str){
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+socket.on('roomCreated', (data) => {
+  state.roomCode = data.roomCode;
+  $('lobby-code').textContent = data.roomCode;
+  renderLobby(data.players, data.hostId);
+  showScreen('screen-lobby');
+});
+
+socket.on('joinedRoom', (data) => {
+  state.roomCode = data.roomCode;
+  $('lobby-code').textContent = data.roomCode;
+  renderLobby(data.players, data.hostId);
+  showScreen('screen-lobby');
+});
+
+socket.on('playerJoined', (data) => {
+  if ($('screen-lobby').classList.contains('active')) {
+    renderLobby(data.players, data.hostId);
+  }
+});
+
+$('lobby-code').onclick = () => {
+  navigator.clipboard?.writeText(state.roomCode);
+  showToast('Oda kodu kopyalandı!');
+};
+$('btn-start').onclick = () => {
+  socket.emit('startGame', state.roomCode);
+};
+$('btn-leave-lobby').onclick = () => {
+  socket.emit('leaveRoom', state.roomCode);
+};
+$('btn-leave-game').onclick = () => {
+  if (confirm('Odadan ayrılmak istediğine emin misin?')) {
+    socket.emit('leaveRoom', state.roomCode);
+  }
+};
+socket.on('leftRoom', () => {
+  state.roomCode = null;
+  showScreen('screen-home');
+});
+
+// ---------- game ----------
+socket.on('gameStateUpdate', (data) => {
+  showScreen('screen-game');
+  state.isMyTurn = data.isMyTurn;
+  state.pendingColorChange = data.pendingColorChange;
+
+  // opponents
+  const row = $('opponents-row');
+  row.innerHTML = '';
+  data.opponents.forEach(o => {
+    const isTurn = o.name === data.currentTurnName;
+    const div = document.createElement('div');
+    div.className = 'opponent' + (isTurn ? ' turn' : '');
+    const minis = Array.from({length: Math.min(o.cardCount, 7)}).map(() => '<div class="mini-card"></div>').join('');
+    div.innerHTML = `
+      <div class="opponent-name">${escapeHtml(o.name)}</div>
+      <div class="opponent-cards">${minis}</div>
+      <div class="opponent-count">${o.cardCount} kart</div>
+    `;
+    row.appendChild(div);
+  });
+
+  // discard pile
+  const top = data.discardPile[data.discardPile.length - 1];
+  const slot = $('discard-slot');
+  slot.innerHTML = '';
+  if (top) slot.appendChild(cardEl(top));
+
+  // deck count
+  $('deck-count').textContent = `${data.deckCount} kart`;
+
+  // turn banner
+  const banner = $('turn-banner');
+  const text = $('turn-text');
+  if (data.pendingColorChange) {
+    text.textContent = 'Renk seçimi bekleniyor…';
+    banner.classList.remove('mine');
+  } else if (data.isMyTurn) {
+    text.textContent = 'Sıra sende!';
+    banner.classList.add('mine');
+  } else {
+    text.textContent = `Sıra: ${data.currentTurnName}`;
+    banner.classList.remove('mine');
+  }
+
+  // hand
+  const hand = $('hand');
+  hand.innerHTML = '';
+  data.myCards.forEach(card => {
+    const playable = data.isMyTurn && !data.pendingColorChange && isCardPlayable(card, top);
+    const el = cardEl(card, { disabled: !playable });
+    el.onclick = () => {
+      if (!playable) {
+        if (!data.isMyTurn) showToast('Sıra sende değil!');
+        else showToast('Bu kartı oynayamazsın!');
+        return;
+      }
+      socket.emit('playCard', { roomCode: state.roomCode, card });
+    };
+    hand.appendChild(el);
+  });
+});
+
+function isCardPlayable(card, top){
+  if (!top) return true;
+  return card.color === 'black' || card.color === top.color || card.value === top.value;
+}
+
+$('draw-pile').onclick = () => {
+  if (!state.isMyTurn) return showToast('Sıra sende değil!');
+  if (state.pendingColorChange) return showToast('Önce renk seçimi bekleniyor!');
+  socket.emit('drawCard', state.roomCode);
+};
+
+socket.on('chooseColor', (data) => {
+  state.lastWildValue = data.value;
+  $('overlay-color').classList.add('active');
+});
+document.querySelectorAll('.color-swatch').forEach(el => {
+  el.onclick = () => {
+    socket.emit('colorSelected', { roomCode: state.roomCode, color: el.dataset.color });
+    $('overlay-color').classList.remove('active');
+  };
+});
+
+socket.on('gameOver', (data) => {
+  $('overlay-color').classList.remove('active');
+  const iWon = data.winner === state.playerName;
+  $('winner-text').textContent = iWon ? '🏆 Kazandın!' : `🎉 ${data.winner || 'Bilinmiyor'} kazandı!`;
+  $('gameover-sub').textContent = data.reason || 'Yeni bir oyun için ana menüye dön.';
+  $('overlay-gameover').classList.add('active');
+});
+$('btn-play-again').onclick = () => {
+  $('overlay-gameover').classList.remove('active');
+  state.roomCode = null;
+  showScreen('screen-home');
+};
+
+socket.on('errorMsg', (msg) => showToast(msg));
+
+socket.on('connect_error', () => showToast('Sunucuya bağlanılamadı.'));
+</script>
+</body>
+</html>
